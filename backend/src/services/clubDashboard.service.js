@@ -1,96 +1,23 @@
-const { Event, Registration, Attendance, Club, ClubMember, Venue } = require('../models');
-const { Op } = require('sequelize');
-
-async function getMyClubId(userId) {
-  // A user might belong to multiple clubs; pick the first for now
-  const membership = await ClubMember.findOne({ where: { userId } });
-
-  if (!membership) throw new Error('You are not assigned to any club');
-
-  return membership.clubId;
+const { Event, Registration, Attendance, Club, Venue, User } = require('../models');
+const { managedEvent, clubIds } = require('./access.service');
+const userInclude = { model: User, attributes: ['id','fullName','email','role'] };
+async function getMyClubEvents(user) {
+  const ids = await clubIds(user);
+  return Event.findAll({ where: ids === null ? {} : {clubId: ids}, include: [Venue,Club], order: [['startTime','ASC']] });
 }
-
-async function getMyClubEvents(userId) {
-  const clubId = await getMyClubId(userId);
-
-  const events = await Event.findAll({
-    where: { clubId },
-    include: [Venue],
-    order: [['startTime', 'ASC']]
-  });
-
-  return events;
+async function getEventRegistrations(eventId,user) {
+  const ev = await managedEvent(user,eventId);
+  return Registration.findAll({where:{eventId:ev.id},attributes:{exclude:['qrCode']},include:[userInclude]});
 }
-
-async function getEventRegistrations(eventId, userId) {
-  // verify the club owns this event
-  const clubId = await getMyClubId(userId);
-
-  const event = await Event.findOne({ where: { id: eventId, clubId } });
-
-  if (!event) throw new Error('Not allowed to view this event');
-
-  const regs = await Registration.findAll({
-    where: { eventId },
-    include: ['User']
-  });
-
-  return regs;
+async function getEventAttendance(eventId,user) {
+  const ev = await managedEvent(user,eventId);
+  return Attendance.findAll({where:{eventId:ev.id},include:[userInclude]});
 }
-
-async function getEventAttendance(eventId, userId) {
-  const clubId = await getMyClubId(userId);
-
-  const event = await Event.findOne({ where: { id: eventId, clubId } });
-
-  if (!event) throw new Error('Not allowed to view this event');
-
-  const att = await Attendance.findAll({
-    where: { eventId },
-    include: ['User']
-  });
-
-  return att;
+async function getEventStats(eventId,user) {
+  const ev = await managedEvent(user,eventId);
+  const result = {};
+  for (const status of ['confirmed','waitlisted','cancelled']) result[status] = await Registration.count({where:{eventId:ev.id,status}});
+  result.attended = await Attendance.count({where:{eventId:ev.id}});
+  return result;
 }
-
-async function getEventStats(eventId, userId) {
-  const clubId = await getMyClubId(userId);
-
-  const event = await Event.findOne({
-    where: { id: eventId, clubId }
-  });
-
-  if (!event) throw new Error('Not allowed to view this event');
-
-  // counts
-  const confirmed = await Registration.count({
-    where: { eventId, status: 'confirmed' }
-  });
-
-  const waitlisted = await Registration.count({
-    where: { eventId, status: 'waitlisted' }
-  });
-
-  const cancelled = await Registration.count({
-    where: { eventId, status: 'cancelled' }
-  });
-
-  const attended = await Attendance.count({
-    where: { eventId }
-  });
-
-  return {
-    confirmed,
-    waitlisted,
-    cancelled,
-    attended
-  };
-}
-
-module.exports = {
-  getMyClubId,
-  getMyClubEvents,
-  getEventRegistrations,
-  getEventAttendance,
-  getEventStats
-};
+module.exports = { getMyClubEvents,getEventRegistrations,getEventAttendance,getEventStats };

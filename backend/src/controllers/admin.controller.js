@@ -13,7 +13,7 @@ async function changeRole(req, res, next) {
     const { role } = req.body;
     const userId = req.params.userId;
 
-    const user = await adminService.updateUserRole(userId, role);
+    const user = await adminService.updateUserRole(userId, role, req.user.id);
     res.json({ updated: user });
   } catch (err) { next(err); }
 }
@@ -84,3 +84,4 @@ module.exports = {
   stats,
   heatmap
 };
+module.exports.charts = async (req,res) => res.json(await adminService.charts());

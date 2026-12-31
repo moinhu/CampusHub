@@ -1,3 +1,46 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@layer base {
+ body { @apply bg-slate-50 text-slate-900 antialiased; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+ h1 { @apply text-3xl sm:text-4xl font-bold tracking-tight; }
+ h2 { @apply text-2xl font-bold tracking-tight; }
+ h3 { @apply text-lg font-semibold; }
+ label { @apply block text-sm font-medium text-slate-700; }
+ input:not([type=checkbox]), select, textarea { @apply w-full mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-200; }
+ button:disabled { @apply cursor-not-allowed opacity-50; }
+ button,a,input,select,textarea { @apply focus-visible:outline-2 focus-visible:outline-blue-600; }
+}
+@layer components {
+ .page { @apply max-w-7xl mx-auto p-4 sm:p-7 lg:p-9; }
+ .panel { @apply rounded-xl bg-white border border-slate-200 p-5 shadow-sm; }
+ .auth-card { @apply max-w-md mx-auto my-10 sm:my-16 rounded-2xl bg-white p-6 sm:p-8 border shadow-sm; }
+ .primary { @apply bg-blue-700 hover:bg-blue-800 text-white rounded-lg px-4 py-2.5 text-sm font-semibold transition; }
+ .secondary { @apply bg-white rounded-lg border border-slate-300 hover:bg-slate-100 px-3 py-2 text-sm font-medium transition; }
+ .tag { @apply inline-block bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-semibold capitalize; }
+ .site-header { @apply sticky top-0 z-30 bg-white border-b border-slate-200; }
+ .nav-inner { @apply max-w-7xl mx-auto flex items-center flex-wrap justify-between gap-3 p-4 sm:px-8; }
+ .brand { @apply flex items-center gap-2 font-bold text-xl tracking-tight; }
+ .brand-icon { @apply inline-flex items-center justify-center rounded-lg bg-blue-700 text-white font-bold text-sm w-9 h-9; }
+ .nav-links { @apply flex items-center flex-wrap gap-x-4 gap-y-2 text-sm font-medium; }
+ .nav-links a.active:not(.primary) { @apply text-blue-700; }
+ .user-label { @apply text-slate-500 hidden sm:inline; }
+ .hero { @apply flex flex-wrap items-center justify-between gap-8 rounded-2xl p-7 sm:p-12 bg-slate-900 text-white; background:linear-gradient(120deg,#102744,#164da0); }
+ .hero h1 { @apply text-4xl sm:text-6xl leading-tight; }
+ .hero p:not(.eyebrow) { @apply text-slate-200 max-w-lg mt-4; }
+ .eyebrow { @apply text-xs font-bold tracking-widest text-blue-200 mb-4; }
+ .hero-stat { @apply rounded-xl bg-white/10 border border-white/20 px-8 py-6 min-w-40; }
+ .hero-stat strong { @apply block text-5xl font-bold; }
+ .hero-stat span { @apply text-sm text-blue-100; }
+ .search { @apply sm:max-w-xs; }
+ .event-grid { @apply grid sm:grid-cols-2 lg:grid-cols-3 gap-5; }
+ .event-card { @apply overflow-hidden rounded-xl bg-white border border-slate-200 shadow-sm; }
+ .event-poster { @apply w-full h-44 object-cover bg-slate-100; }
+ .event-art { @apply h-44 flex flex-col justify-between p-5 bg-blue-100 text-blue-950; }
+ .event-art strong { @apply text-4xl tracking-tight; }
+ .category-cultural { @apply bg-rose-100 text-rose-950; }
+ .category-sports { @apply bg-emerald-100 text-emerald-950; }
+ .category-workshop { @apply bg-amber-100 text-amber-950; }
+ .category-fest { @apply bg-violet-100 text-violet-950; }
+ .empty { @apply bg-white border border-dashed border-slate-300 rounded-xl text-slate-600 p-6 text-center; }
+}

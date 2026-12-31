@@ -21,19 +21,9 @@ async function getTodaysEvents() {
 
 // Events student registered for
 async function getMyRegisteredEvents(userId) {
-  const regs = await Registration.findAll({
-    where: { userId, status: { [Op.not]: 'cancelled' } },
-    include: [{ 
-      model: Event,
-      include: [Venue, Club]
-    }]
-  });
-
-  return regs.map(r => ({
-    registrationId: r.id,
-    status: r.status,
-    qrCode: r.qrCode,
-    event: r.Event
+  const regs = await require('./registration.service').getMyRegistrations(userId);
+  return regs.filter(r => r.status !== 'cancelled' && r.Event).map(r => ({
+    registrationId: r.id, status: r.status, qrCode: r.qrCode, event: r.Event
   }));
 }
 

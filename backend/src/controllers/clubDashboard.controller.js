@@ -2,7 +2,7 @@ const dashboard = require('../services/clubDashboard.service');
 
 async function myEvents(req, res, next) {
   try {
-    const userId = req.user.id;
+    const userId = req.user;
     const events = await dashboard.getMyClubEvents(userId);
     res.json({ events });
   } catch (err) {
@@ -12,7 +12,7 @@ async function myEvents(req, res, next) {
 
 async function registrations(req, res, next) {
   try {
-    const userId = req.user.id;
+    const userId = req.user;
     const eventId = req.params.eventId;
 
     const list = await dashboard.getEventRegistrations(eventId, userId);
@@ -24,7 +24,7 @@ async function registrations(req, res, next) {
 
 async function attendance(req, res, next) {
   try {
-    const userId = req.user.id;
+    const userId = req.user;
     const eventId = req.params.eventId;
 
     const list = await dashboard.getEventAttendance(eventId, userId);
@@ -36,7 +36,7 @@ async function attendance(req, res, next) {
 
 async function analytics(req, res, next) {
   try {
-    const userId = req.user.id;
+    const userId = req.user;
     const eventId = req.params.eventId;
 
     const stats = await dashboard.getEventStats(eventId, userId);

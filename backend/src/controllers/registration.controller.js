@@ -3,9 +3,9 @@ const regService = require('../services/registration.service');
 async function register(req, res, next) {
   try {
     const userId = req.user.id;
-    const { eventId } = req.body;
+    const { eventId, answers } = req.body || {};
 
-    const reg = await regService.registerUser(userId, eventId);
+    const reg = await regService.registerUser(userId, eventId, answers);
     res.status(201).json({ registration: reg });
   } catch (err) {
     next(err);

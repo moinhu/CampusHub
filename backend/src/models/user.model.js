@@ -3,7 +3,7 @@ const { sequelize } = require('../config/mysql');
 
 const User = sequelize.define('User', {
   id: {
-    type: DataTypes.INTEGER.UNSIGNED,
+    type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER),
     primaryKey: true,
     autoIncrement: true,
   },

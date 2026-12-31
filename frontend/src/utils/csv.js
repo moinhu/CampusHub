@@ -6,7 +6,7 @@ export function downloadCSV(filename = "export.csv", rows = []) {
   const header = Object.keys(rows[0]);
   const csv = [
     header.join(","),
-    ...rows.map(r => header.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
+    ...rows.map(r => header.map(h => `"${String(r[h] ?? "").replace(/^[=+@\-\t\r]/, m => "\u0027"+m).replace(/"/g, '""')}"`).join(","))
   ].join("\n");
 
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });

@@ -2,13 +2,13 @@ const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/mysql');
 
 const Attendance = sequelize.define('Attendance', {
-  id: { type: DataTypes.INTEGER.UNSIGNED, primaryKey: true, autoIncrement: true },
+  id: { type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER), primaryKey: true, autoIncrement: true },
 
-  userId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
-  eventId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+  userId: { type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER), allowNull: false },
+  eventId: { type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER), allowNull: false },
 
-  scannedBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false }, // club user id
+  scannedBy: { type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER), allowNull: false }, // club user id
   timestamp: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
-});
+}, { indexes: [{ unique: true, fields: ['userId', 'eventId'] }] });
 
 module.exports = Attendance;

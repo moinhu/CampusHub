@@ -1,0 +1,87 @@
+const {test,before,after}=require('node:test');
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const bcrypt=require('bcrypt');
+const jwt=require('jsonwebtoken');
+const {fail,id,str,date}=require('../src/utils/validation');
+test('input validation rejects invalid ids and dates',()=>{
+  assert.equal(id('15'),15);
+  for(const value of [0,-1,'abc',1.5,undefined]) assert.throws(()=>id(value),{status:400});
+  assert.throws(()=>date('not-a-date','date'),{status:400});
+  assert.throws(()=>str('','title'),{status:400});
+});
+if(process.env.TEST_DATABASE_URL){
+  // Never run the destructive fixture against an application database.
+  const url=new URL(process.env.TEST_DATABASE_URL);
+  if(!url.pathname.endsWith('_test')) throw new Error('TEST_DATABASE_URL must name an isolated database ending in _test');
+  process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
+  process.env.JWT_SECRET=crypto.randomBytes(48).toString('hex');
+  const {sequelize,User,Event,Registration,Attendance}=require('../src/models');
+  const app=require('../src/app');
+  let server,base;
+  before(async()=>{
+    await sequelize.authenticate();
+    await sequelize.sync({force:true});
+    server=app.listen(0,'127.0.0.1');
+    await new Promise(r=>server.once('listening',r));
+    base='http://127.0.0.1:'+server.address().port+'/api';
+  });
+  after(async()=>{if(server)await new Promise(r=>server.close(r));await sequelize.close();});
+  async function request(method,path,body,token,expected=200){
+    const r=await fetch(base+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    const data=await r.json();
+    assert.equal(r.status,expected,method+' '+path+': '+JSON.stringify(data).slice(0,500));return data;
+  }
+  test('end-to-end role, approval, venue, capacity, waitlist and signed attendance workflow',async()=>{
+    const password='test-password-only';
+    const admin=await User.create({fullName:'Test Admin',email:'admin@example.test',passwordHash:await bcrypt.hash(password,4),role:'admin'});
+    const {token:a}=await request('POST','/auth/login',{email:admin.email,password});
+    await request('GET','/health');
+    await request('POST','/auth/signup',{fullName:'Bad',email:'bad@example.test',password,role:'admin'},null,403);
+    const signup=async n=>request('POST','/auth/signup',{fullName:n,email:n+'@example.test',password},null,201);
+    const organizer=await signup('organizer'), faculty=await signup('faculty'), s1=await signup('student1'),s2=await signup('student2'),outsider=await signup('outsider');
+    assert.equal(s1.user.passwordHash,undefined);
+    assert.equal((await request('GET','/auth/me',null,s1.token)).user.fullName,'student1');
+    await request('GET','/admin/users',null,s1.token,403);
+    await request('POST','/admin/users/'+organizer.user.id+'/role',{role:'club'},a);
+    await request('POST','/admin/users/'+faculty.user.id+'/role',{role:'faculty'},a);
+    await request('POST','/admin/users/'+outsider.user.id+'/role',{role:'club'},a);
+    const {club}=await request('POST','/clubs',{name:'Tech Club',description:'Test'},a,201);
+    await request('POST','/clubs/'+club.id+'/members',{userId:organizer.user.id,role:'president'},a,201);
+    const {venue}=await request('POST','/admin/venues',{name:'Hall A',capacity:1,location:'Campus'},a,201);
+    const payload={clubId:club.id,venueId:venue.id,title:'Workshop',description:'Test event',mode:'Workshop',startTime:new Date(Date.now()+3600000).toISOString(),endTime:new Date(Date.now()+7200000).toISOString(),maxRegistrations:1};
+    await request('POST','/events',payload,outsider.token,403);
+    const {event}=await request('POST','/events',payload,organizer.token,201);
+    assert.equal(event.status,'pending');
+    await request('GET','/events/'+event.id,null,null,404);
+    assert.equal((await request('GET','/events')).events.length,0);
+    await request('POST','/events',payload,organizer.token,409);
+    await request('POST','/registrations',{eventId:event.id},s1.token,409);
+    await request('GET','/admin/events/pending',null,faculty.token);
+    await request('POST','/events/'+event.id+'/approve',{approve:true},faculty.token);
+    assert.equal((await request('GET','/events')).events.length,1);
+    const regs=await Promise.all([s1,s2].map(s=>request('POST','/registrations',{eventId:event.id},s.token,201)));
+    assert.deepEqual(regs.map(r=>r.registration.status).sort(),['confirmed','waitlisted']);
+    const [confirmed,waiting]=regs[0].registration.status==='confirmed'?[s1,s2]:[s2,s1];
+    await request('POST','/registrations/'+event.id+'/cancel',{},confirmed.token);
+    await request('POST','/registrations/'+event.id+'/cancel',{},confirmed.token);
+    assert.equal((await request('GET','/student/my-registrations',null,waiting.token)).events[0].status,'confirmed');
+    assert.equal(await Registration.count({where:{eventId:event.id,status:'confirmed'}}),1);
+    await request('GET','/club-dashboard/events/'+event.id+'/registrations',null,outsider.token,403);
+    const list=await request('GET','/club-dashboard/events/'+event.id+'/registrations',null,organizer.token);
+    assert.equal(list.registrations[0].User.passwordHash,undefined);
+    assert.equal(list.registrations[0].qrCode,undefined);
+    const token=jwt.sign({kind:'entry',userId:waiting.user.id,eventId:event.id},process.env.JWT_SECRET);
+    await request('POST','/attendance/mark',{token},organizer.token,409);
+    await Event.update({startTime:new Date(Date.now()-60000)},{where:{id:event.id}});
+    await request('POST','/attendance/mark',{token},outsider.token,403);
+    await request('POST','/attendance/mark',{token:'forged'},organizer.token,400);
+    await request('POST','/attendance/mark',{token},organizer.token);
+    await request('POST','/attendance/mark',{token},organizer.token,409);
+    assert.equal(await Attendance.count(),1);
+    assert.equal((await request('GET','/club-dashboard/events/'+event.id+'/analytics',null,organizer.token)).stats.attended,1);
+    await request('GET','/admin/analytics/charts',null,a);
+    await request('GET','/admin/analytics/stats',null,a);
+    await request('GET','/admin/analytics/heatmap',null,a);
+  });
+}else test('database integration workflow (set TEST_DATABASE_URL to run)',{skip:true},()=>{});

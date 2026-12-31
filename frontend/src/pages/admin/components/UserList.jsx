@@ -56,6 +56,7 @@ export default function UserList() {
                   >
                     <option value="student">student</option>
                     <option value="club">club</option>
+                    <option value="faculty">faculty</option>
                     <option value="admin">admin</option>
                   </select>
                 </td>
