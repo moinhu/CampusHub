@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import api from "../../../api/api";
+import api, {errorMessage} from "../../../api/api";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
@@ -7,14 +7,14 @@ export default function EventCardClub({ event }) {
   const navigate = useNavigate();
 
   async function deleteEvent() {
-    if (!confirm("Are you sure you want to delete this event?")) return;
+    if (!confirm("Are you sure you want to cancel this event and its registrations?")) return;
 
     try {
       await api.delete(`/events/${event.id}`);
-      toast.success("Event deleted");
+      toast.success("Event cancelled");
       navigate(0);
-    } catch {
-      toast.error("Failed to delete event");
+    } catch (err) {
+      toast.error(errorMessage(err,"Failed to cancel event"));
     }
   }
 
@@ -26,6 +26,7 @@ export default function EventCardClub({ event }) {
         {new Date(event.startTime).toLocaleString()}
       </p>
 
+      <p className="tag">{event.status}</p>
       <div className="mt-3 flex gap-2">
         <Link
           to={`/club/events/${event.id}/edit`}
@@ -35,10 +36,11 @@ export default function EventCardClub({ event }) {
         </Link>
 
         <button
+          disabled={event.status==="cancelled" || new Date(event.startTime)<=new Date()}
           onClick={deleteEvent}
           className="px-3 py-1 bg-red-600 text-white rounded text-sm"
         >
-          Delete
+          Cancel
         </button>
 
         <Link

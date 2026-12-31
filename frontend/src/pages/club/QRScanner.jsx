@@ -1,52 +1,10 @@
-import { useState } from "react";
-import { Scanner } from "@yudiel/react-qr-scanner";
-import api from "../../api/api";
-import Loader from "../../components/Loader";
-import toast from "react-hot-toast";
-
-export default function QRScannerPage() {
-  const [scanResult, setScanResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  async function handleScan(result) {
-    if (!result) return;
-
-    try {
-      const data = JSON.parse(result); // eventId, userId
-
-      setLoading(true);
-
-      const res = await api.post("/attendance/mark", data);
-
-      setScanResult(res.data.message || "Attendance marked");
-      toast.success("Attendance marked");
-    } catch (err) {
-      const msg = err.response?.data?.error || "Invalid QR";
-      setScanResult(msg);
-      toast.error(msg);
-    }
-
-    setLoading(false);
-  }
-
-  return (
-    <div className="p-6">
-      <h1 className="text-xl font-bold mb-4">QR Scanner</h1>
-
-      {loading && <Loader />}
-
-      <div className="max-w-sm mx-auto">
-        <Scanner
-          onScan={(res) => handleScan(res[0].rawValue)}
-          onError={(err) => console.error(err)}
-        />
-      </div>
-
-      {scanResult && (
-        <div className="mt-4 p-3 bg-blue-100 text-blue-700 rounded font-semibold">
-          {scanResult}
-        </div>
-      )}
-    </div>
-  );
+import {useState,useRef} from 'react';
+import {Scanner} from '@yudiel/react-qr-scanner';
+import api,{errorMessage} from '../../api/api';
+import toast from 'react-hot-toast';
+export default function QRScannerPage(){
+ const [result,setResult]=useState(''),[busy,setBusy]=useState(false),[camera,setCamera]=useState(false);
+ const locked=useRef(false);
+ async function mark(token){if(!token||locked.current)return;locked.current=true;setBusy(true);setCamera(false);try{const res=await api.post('/attendance/mark',{token});setResult(res.data.message);toast.success(res.data.message);}catch(e){const msg=errorMessage(e,'Invalid QR pass');setResult(msg);toast.error(msg);}finally{setBusy(false);locked.current=false;}}
+ return <main className="page max-w-lg"><div className="panel space-y-4"><h1>Scan entry pass</h1><p>Ask a registered student to show their QR pass. Attendance is open during the event.</p>{camera?<div className="overflow-hidden rounded-lg"><Scanner onScan={codes=>mark(codes?.[0]?.rawValue)} onError={()=>{setCamera(false);setResult('Camera unavailable. Check browser camera permission and use HTTPS.');}}/></div>:<button className="primary" disabled={busy} onClick={()=>{setResult('');setCamera(true);}}>{busy?'Marking attendance…':'Open camera'}</button>}{result&&<p role="status" className="empty">{result}</p>}</div></main>;
 }

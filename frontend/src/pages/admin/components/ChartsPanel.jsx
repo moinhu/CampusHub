@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import api from "../../../api/api";
 
 import {
@@ -14,16 +15,17 @@ export default function ChartsPanel() {
   const [categoryEvents, setCategoryEvents] = useState([]);
 
   useEffect(() => {
-    loadData();
+    loadData().catch(()=>toast.error("Failed to load charts"));
   }, []);
 
   async function loadData() {
-    const res = await api.get("/admin/stats");
+    const res = await api.get("/admin/analytics/charts");
     const { roles, registrationsDaily, eventsByCategory } = res.data;
 
     setRoleData([
       { name: "Student", value: roles.student },
       { name: "Club", value: roles.club },
+      { name: "Faculty", value: roles.faculty },
       { name: "Admin", value: roles.admin }
     ]);
 
@@ -34,7 +36,7 @@ export default function ChartsPanel() {
   const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042"];
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-12 overflow-x-auto">
 
       {/* Pie Chart */}
       <div>

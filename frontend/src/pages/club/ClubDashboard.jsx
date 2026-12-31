@@ -17,13 +17,14 @@ export default function ClubDashboard() {
   if (loading) return <Loader />;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page space-y-6">
 
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <h1 className="text-2xl font-bold">Club Dashboard</h1>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/club/events/create" className="primary">Create event</Link>
           {/* QR Scanner Button */}
           <Link
             to="/club/scanner"

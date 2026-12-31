@@ -1,35 +1,20 @@
-const { Attendance, Registration, Event } = require('../models');
-
-async function markAttendance(scannerUserId, userId, eventId) {
-  // 1) Verify event exists
-  const event = await Event.findByPk(eventId);
-  if (!event) throw new Error('Event not found');
-
-  // 2) Verify user is registered
-  const reg = await Registration.findOne({ where: { userId, eventId } });
-  if (!reg) throw new Error('User is not registered for this event');
-
-  if (reg.status !== 'confirmed') {
-    throw new Error('User is not confirmed for this event');
-  }
-
-  // 3) Prevent double attendance
-  const existing = await Attendance.findOne({ where: { userId, eventId } });
-
-  if (existing) {
-    throw new Error('Attendance already marked');
-  }
-
-  // 4) Record attendance
-  const record = await Attendance.create({
-    userId,
-    eventId,
-    scannedBy: scannerUserId
+const jwt = require('jsonwebtoken');
+const { Attendance, Registration, sequelize } = require('../models');
+const { managedEvent } = require('./access.service');
+const { fail } = require('../utils/validation');
+async function markAttendance(scanner, token) {
+  let pass;
+  try { pass = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }); } catch { fail(400, 'Invalid entry pass'); }
+  if (pass.kind !== 'entry') fail(400, 'Invalid entry pass');
+  return sequelize.transaction(async t => {
+    const event = await managedEvent(scanner, pass.eventId, t, true);
+    const now = new Date();
+    if (event.status !== 'approved' || now < event.startTime || now > event.endTime) fail(409, 'Attendance is only open during the approved event');
+    const reg = await Registration.findOne({ where: { userId: pass.userId, eventId: event.id }, transaction: t });
+    if (!reg || reg.status !== 'confirmed') fail(403, 'No confirmed registration');
+    const [record, created] = await Attendance.findOrCreate({ where: {userId: pass.userId, eventId: event.id}, defaults: { scannedBy: scanner.id }, transaction: t });
+    if (!created) fail(409, 'Attendance already marked');
+    return record;
   });
-
-  return record;
 }
-
-module.exports = {
-  markAttendance
-};
+module.exports = { markAttendance };

@@ -1,130 +1,24 @@
-import { useEffect, useState, useContext } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import api from "../api/api";
-import { AuthContext } from "../context/AuthContext";
-import QRModal from "./student/components/QRModal";
-import Loader from "../components/Loader";
-import toast from "react-hot-toast";
-
-export default function EventDetails() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
-
-  const [event, setEvent] = useState(null);
-  const [registration, setRegistration] = useState(null);
-  const [qrCode, setQrCode] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    loadEvent();
-    if (user) loadRegistration();
-  }, [user]);
-
-  async function loadEvent() {
-    try {
-      const res = await api.get(`/events/${id}`);
-      setEvent(res.data.event);
-    } catch (err) {
-      toast.error("Failed to load event");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function loadRegistration() {
-    try {
-      const res = await api.get("/registrations/my");
-      const match = res.data.registrations?.find(r => r.eventId == id);
-      setRegistration(match || null);
-    } catch {}
-  }
-
-  async function register() {
-    if (!user) return navigate("/login");
-
-    try {
-      const res = await api.post("/registrations", { eventId: id });
-      toast.success("Registered successfully");
-      loadRegistration();
-    } catch (err) {
-      toast.error(err.response?.data?.error || "Registration failed");
-    }
-  }
-
-  const showQR = () => {
-    if (registration?.qrCode) setQrCode(registration.qrCode);
-  };
-
-  const closeQR = () => setQrCode(null);
-
-  if (loading) return <Loader />;
-  if (!event) return <p className="p-6">Event not found.</p>;
-
-  return (
-    <div className="max-w-2xl mx-auto p-6 space-y-6 bg-white shadow-sm rounded">
-      <h1 className="text-3xl font-bold">{event.title}</h1>
-
-      {event.posterUrl && (
-        <img src={event.posterUrl} alt="poster" className="rounded-md w-full" />
-      )}
-
-      <div className="space-y-2">
-        <p className="text-gray-600">
-          <b>Date:</b> {new Date(event.startTime).toLocaleString()}
-        </p>
-
-        <p className="text-gray-600">
-          <b>Venue:</b> {event.Venue?.name || "TBA"}
-        </p>
-
-        <p>
-          <b>Mode:</b> <span className="font-medium">{event.mode}</span>
-        </p>
-
-        <p className="text-gray-700">{event.description}</p>
-      </div>
-
-      {user ? (
-        <div className="mt-4">
-          {registration ? (
-            <>
-              <p>
-                <b>Your Status:</b>{" "}
-                <span
-                  className={`px-2 py-1 rounded text-sm ${
-                    registration.status === "confirmed"
-                      ? "bg-green-200 text-green-800"
-                      : "bg-yellow-200 text-yellow-800"
-                  }`}
-                >
-                  {registration.status}
-                </span>
-              </p>
-
-              {registration.status === "confirmed" && registration.qrCode && (
-                <button
-                  onClick={showQR}
-                  className="mt-3 bg-blue-600 text-white px-4 py-2 rounded"
-                >
-                  Show QR Pass
-                </button>
-              )}
-            </>
-          ) : (
-            <button
-              onClick={register}
-              className="bg-green-600 text-white px-4 py-2 rounded"
-            >
-              Register
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="text-gray-500 mt-4">Login to register.</p>
-      )}
-
-      <QRModal qr={qrCode} onClose={closeQR} />
-    </div>
-  );
+import {useEffect,useState,useContext} from 'react';
+import {useParams,Link} from 'react-router-dom';
+import api,{errorMessage} from '../api/api';
+import {AuthContext} from '../context/AuthContext';
+import QRModal from './student/components/QRModal';
+import Loader from '../components/Loader';
+import toast from 'react-hot-toast';
+export default function EventDetails(){
+ const {id}=useParams(),{user,loading:authLoading}=useContext(AuthContext);
+ const [event,setEvent]=useState(null),[reg,setReg]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[qr,setQr]=useState(null),[answers,setAnswers]=useState([]);
+ async function load(){setLoading(true);setError('');setReg(null);try{const r=await api.get('/events/'+id);setEvent(r.data.event);if(user?.role==='student'){const {data}=await api.get('/registrations/my');setReg(data.registrations.find(r=>String(r.eventId)===id&&r.status!=='cancelled')||null);}}catch(e){setError(errorMessage(e,'Could not load event'));}finally{setLoading(false);}}
+ useEffect(()=>{if(!authLoading)load();},[id,user?.id,authLoading]);
+ async function action(cancel=false){setBusy(true);try{await api.post(cancel?'/registrations/'+id+'/cancel':'/registrations',cancel?{}:{eventId:Number(id),answers:(event.registrationFields||[]).map((q,i)=>answers[i]||"")});toast.success(cancel?'Registration cancelled':'Registration saved');await load();}catch(e){toast.error(errorMessage(e));}finally{setBusy(false);}}
+ if(loading||authLoading)return <Loader/>;
+ if(error||!event)return <div className="page empty">{error||'Event not found'} <button className="secondary" onClick={load}>Retry</button></div>;
+ const closed=event.status!=='approved'||new Date(event.registrationDeadline||event.startTime)<=new Date();
+ return <main className="page max-w-3xl space-y-5"><Link to="/" className="text-blue-700">← Explore events</Link><article className="panel space-y-5">
+ {event.posterUrl&&<img className="w-full max-h-96 object-contain rounded-xl bg-slate-100" src={event.posterUrl} alt="Event poster"/>}
+ <span className="tag">{event.mode}</span><h1>{event.title}</h1><p className="text-slate-500">{event.Club?.name} · {event.status}</p>
+ <div className="grid sm:grid-cols-2 gap-3"><p><b>Starts:</b> {new Date(event.startTime).toLocaleString()}</p><p><b>Ends:</b> {new Date(event.endTime).toLocaleString()}</p><p><b>Venue:</b> {event.Venue?.name||'TBA'}</p><p><b>Seats left:</b> {event.availableSeats}</p><p><b>Registration closes:</b> {new Date(event.registrationDeadline||event.startTime).toLocaleString()}</p></div>
+ <p className="whitespace-pre-wrap">{event.description}</p>
+ {reg?<div className="space-y-3"><p>Status: <span className="tag">{reg.status}</span></p><div className="flex gap-2 flex-wrap">{reg.status==='confirmed'&&reg.qrCode&&<button className="primary" onClick={()=>setQr(reg.qrCode)}>Show QR pass</button>}{new Date(event.startTime)>new Date()&&<button className="secondary" disabled={busy} onClick={()=>action(true)}>Cancel registration</button>}</div></div>:!user?<Link className="primary inline-block" to="/login">Sign in to register</Link>:user.role==='student'?<div className="space-y-3">{!closed&&(event.registrationFields||[]).map((q,i)=><label key={i}>{q}<input required maxLength={500} value={answers[i]||""} onChange={e=>setAnswers(a=>{const next=[...a];next[i]=e.target.value;return next;})}/></label>)}<button className="primary" disabled={busy||closed||(event.registrationFields||[]).some((q,i)=>!answers[i]?.trim())} onClick={()=>action()}>{closed?'Registration closed':event.availableSeats===0?'Join waitlist':'Register now'}</button></div>:null}
+ </article><QRModal qr={qr} onClose={()=>setQr(null)}/></main>;
 }

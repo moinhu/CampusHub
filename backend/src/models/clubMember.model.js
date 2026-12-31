@@ -2,9 +2,9 @@ const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/mysql');
 
 const ClubMember = sequelize.define('ClubMember', {
-  id: { type: DataTypes.INTEGER.UNSIGNED, primaryKey: true, autoIncrement: true },
-  userId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
-  clubId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+  id: { type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER), primaryKey: true, autoIncrement: true },
+  userId: { type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER), allowNull: false },
+  clubId: { type: (sequelize.getDialect() === 'mysql' ? DataTypes.INTEGER.UNSIGNED : DataTypes.INTEGER), allowNull: false },
   role: { 
     type: DataTypes.ENUM('president', 'secretary', 'member'), 
     defaultValue: 'member' 

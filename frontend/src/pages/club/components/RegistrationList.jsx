@@ -30,6 +30,7 @@ export default function RegistrationList({ eventId }) {
       fullName: r.User?.fullName || "",
       email: r.User?.email || "",
       status: r.status,
+      answers: (r.answers||[]).map(a=>a.question+": "+a.answer).join("; "),
       createdAt: r.createdAt,
     }));
     downloadCSV(`registrations_event_${eventId}.csv`, rows);

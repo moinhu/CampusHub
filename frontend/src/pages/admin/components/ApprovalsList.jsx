@@ -1,73 +1,11 @@
-import { useEffect, useState } from "react";
-import api from "../../../api/api";
-import toast from "react-hot-toast";
-
-export default function ApprovalsList() {
-  const [pending, setPending] = useState([]);
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  async function load() {
-    try {
-      const res = await api.get("/admin/events/pending");
-      setPending(res.data.pending);
-    } catch {
-      toast.error("Failed to load approvals");
-    }
-  }
-
-  async function approve(id) {
-    try {
-      await api.post(`/events/${id}/approve`);
-      toast.success("Approved");
-      load();
-    } catch {
-      toast.error("Approval failed");
-    }
-  }
-
-  async function reject(id) {
-    try {
-      await api.post(`/events/${id}/reject`);
-      toast.success("Rejected");
-      load();
-    } catch {
-      toast.error("Reject failed");
-    }
-  }
-
-  return (
-    <div>
-      <h2 className="text-xl font-semibold mb-4">Pending Event Approvals</h2>
-
-      {!pending.length && <p className="text-gray-500">No pending approvals</p>}
-
-      {pending.map((ev) => (
-        <div key={ev.id} className="p-4 border rounded bg-white space-y-2">
-          <h3 className="font-bold">{ev.title}</h3>
-          <p>{new Date(ev.startTime).toLocaleString()}</p>
-          <p>Venue: {ev.Venue?.name}</p>
-          <p>Club: {ev.Club?.name}</p>
-
-          <div className="flex gap-2">
-            <button
-              onClick={() => approve(ev.id)}
-              className="bg-green-600 text-white px-3 py-1 rounded"
-            >
-              Approve
-            </button>
-
-            <button
-              onClick={() => reject(ev.id)}
-              className="bg-red-600 text-white px-3 py-1 rounded"
-            >
-              Reject
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+import {useEffect,useState} from 'react';
+import {Link} from 'react-router-dom';
+import api,{errorMessage} from '../../../api/api';
+import toast from 'react-hot-toast';
+export default function ApprovalsList(){
+ const [events,setEvents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[comments,setComments]=useState({}),[busy,setBusy]=useState(null);
+ async function load(){setLoading(true);setError('');try{setEvents((await api.get('/admin/events/pending')).data.pending);}catch(e){setError(errorMessage(e));}finally{setLoading(false);}}
+ useEffect(()=>{load();},[]);
+ async function review(id,approve){setBusy(id);try{await api.post('/events/'+id+'/approve',{approve,comment:comments[id]||null});toast.success(approve?'Event approved':'Event rejected');await load();}catch(e){toast.error(errorMessage(e));}finally{setBusy(null);}}
+ return <div className="space-y-4"><h2>Pending event approvals</h2>{loading?<p>Loading…</p>:error?<div className="empty">{error} <button onClick={load}>Retry</button></div>:events.length===0?<div className="empty">No pending approvals.</div>:events.map(e=><article key={e.id} className="panel space-y-3"><Link className="text-blue-700 font-bold" to={'/events/'+e.id}>{e.title}</Link><p>{e.Club?.name} · {e.Venue?.name} · {new Date(e.startTime).toLocaleString()}</p><p>{e.description}</p><label>Review comment<textarea value={comments[e.id]||''} maxLength={2000} onChange={v=>setComments({...comments,[e.id]:v.target.value})}/></label><div className="flex gap-2"><button className="primary" disabled={busy===e.id} onClick={()=>review(e.id,true)}>Approve</button><button className="secondary text-red-700" disabled={busy===e.id} onClick={()=>review(e.id,false)}>Reject</button></div></article>)}</div>;
 }
